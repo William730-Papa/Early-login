@@ -36,6 +36,7 @@ gradle.properties.local
 .env.*
 *secret*
 *password*
+!src/**/*.java
 *credential*
 *cookie*
 *token*
