@@ -1,4 +1,8 @@
-# <img src="src/main/resources/assets/earlylogin/icon.png" width="32" align="absmiddle" alt="Early-login" /> Early-login
+<p align="center">
+  <img src="src/main/resources/assets/earlylogin/icon.png" width="128" height="128" alt="Early-login Logo" />
+</p>
+
+# Early-login
 
 Minecraft 1.21.1 NeoForge 客户端自动登录模组。
 
@@ -49,7 +53,7 @@ Minecraft 1.21.1 NeoForge 客户端自动登录模组。
 ./gradlew test build
 ```
 
-产物在 `build/libs/earlylogin-0.1.0.jar`。
+产物在 `build/libs/earlylogin-0.1.1.jar`。
 
 ## 开发方式说明
 
