@@ -1,0 +1,49 @@
+# Gradle & build outputs
+.gradle/
+build/
+out/
+bin/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+*.class
+
+# Local Minecraft / NeoForge dev run data
+run/
+runs/
+run-data/
+logs/
+crash-reports/
+*.log
+*.log.gz
+
+# IDE & editor files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+.eclipse/
+
+# Local config & sensitive credentials
+local.properties
+gradle.properties.local
+*.local
+*.env
+.env
+.env.*
+*secret*
+*password*
+*credential*
+*cookie*
+*token*
+playerstoredinfo.txt
+config/earlylogin*
+config/autologin*
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
