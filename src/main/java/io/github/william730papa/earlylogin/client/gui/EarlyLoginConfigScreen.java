@@ -3,7 +3,6 @@ package io.github.william730papa.earlylogin.client.gui;
 import io.github.william730papa.earlylogin.config.ConfigStore;
 import io.github.william730papa.earlylogin.config.EarlyLoginConfig;
 import io.github.william730papa.earlylogin.config.MatchRule;
-import io.github.william730papa.earlylogin.config.MatchType;
 import io.github.william730papa.earlylogin.config.ServerProfile;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -17,17 +16,17 @@ import java.util.List;
 
 public final class EarlyLoginConfigScreen extends Screen {
 
-    private static final int PAGE_SIZE = 5;
+    private static final int SERVER_PAGE_SIZE = 4;
+    private static final int SERVER_ROW_H = 34;
 
-    private enum Tab { GENERAL, SERVERS, RULES }
+    private enum Tab { SERVERS, RULES, GENERAL }
 
     private final Screen parent;
     private final ConfigStore store;
 
-    private Tab activeTab = Tab.GENERAL;
-    private boolean showExcludeRules = false;
+    // Default to Servers tab so the player immediately sees/picks servers with icons.
+    private Tab activeTab = Tab.SERVERS;
     private int serverPage = 0;
-    private int rulePage = 0;
 
     private boolean enabled;
     private int maxSends;
@@ -39,8 +38,8 @@ public final class EarlyLoginConfigScreen extends Screen {
     private boolean checkTitle;
     private boolean checkSubtitle;
     private boolean logSafeStatus;
-    private final List<MatchRule> rules;
-    private final List<MatchRule> excludeRules;
+    private List<MatchRule> rules;
+    private List<MatchRule> excludeRules;
     private final List<ServerProfile> servers;
 
     private EditBox cooldownBox;
@@ -72,26 +71,29 @@ public final class EarlyLoginConfigScreen extends Screen {
     protected void init() {
         syncNumericBoxes();
         int centerX = this.width / 2;
-        int tabW = 90;
-        int tabY = 26;
+        int tabW = 94;
+        int tabY = 24;
 
-        this.addRenderableWidget(Button.builder(Component.translatable("earlylogin.gui.tab.general"),
-                b -> switchTab(Tab.GENERAL))
-            .bounds(centerX - 139, tabY, tabW, 20)
-            .build());
-        this.addRenderableWidget(Button.builder(Component.translatable("earlylogin.gui.tab.servers"),
+        this.addRenderableWidget(Button.builder(
+                tabLabel(Tab.SERVERS, "earlylogin.gui.tab.servers"),
                 b -> switchTab(Tab.SERVERS))
-            .bounds(centerX - 45, tabY, tabW, 20)
+            .bounds(centerX - 145, tabY, tabW, 20)
             .build());
-        this.addRenderableWidget(Button.builder(Component.translatable("earlylogin.gui.tab.rules"),
+        this.addRenderableWidget(Button.builder(
+                tabLabel(Tab.RULES, "earlylogin.gui.tab.rules"),
                 b -> switchTab(Tab.RULES))
-            .bounds(centerX + 49, tabY, tabW, 20)
+            .bounds(centerX - 47, tabY, tabW, 20)
+            .build());
+        this.addRenderableWidget(Button.builder(
+                tabLabel(Tab.GENERAL, "earlylogin.gui.tab.general"),
+                b -> switchTab(Tab.GENERAL))
+            .bounds(centerX + 51, tabY, tabW, 20)
             .build());
 
         switch (this.activeTab) {
-            case GENERAL -> initGeneralTab(centerX);
             case SERVERS -> initServersTab(centerX);
             case RULES -> initRulesTab(centerX);
+            case GENERAL -> initGeneralTab(centerX);
         }
 
         int btnY = this.height - 28;
@@ -103,6 +105,11 @@ public final class EarlyLoginConfigScreen extends Screen {
             .build());
     }
 
+    private Component tabLabel(Tab tab, String key) {
+        String text = Component.translatable(key).getString();
+        return Component.literal(this.activeTab == tab ? "▶ " + text + " ◀" : text);
+    }
+
     private void switchTab(Tab next) {
         syncNumericBoxes();
         this.activeTab = next;
@@ -110,12 +117,140 @@ public final class EarlyLoginConfigScreen extends Screen {
         this.rebuildWidgets();
     }
 
+    private void initServersTab(int centerX) {
+        int rowW = Math.min(400, this.width - 32);
+        int leftX = centerX - rowW / 2;
+        int y = 54;
+        int maxPage = Math.max(0, (this.servers.size() - 1) / SERVER_PAGE_SIZE);
+        this.serverPage = Math.min(this.serverPage, maxPage);
+        int start = this.serverPage * SERVER_PAGE_SIZE;
+        int end = Math.min(this.servers.size(), start + SERVER_PAGE_SIZE);
+
+        for (int i = start; i < end; i++) {
+            final int idx = i;
+            ServerProfile s = this.servers.get(idx);
+
+            this.addRenderableWidget(Button.builder(Component.empty(), b -> editServer(idx))
+                .bounds(leftX, y, rowW - 104, SERVER_ROW_H - 4)
+                .build());
+            this.addRenderableWidget(Button.builder(
+                    Component.translatable(s.enabled() ? "earlylogin.gui.status_on" : "earlylogin.gui.status_off"),
+                    b -> {
+                        ServerProfile old = this.servers.get(idx);
+                        this.servers.set(idx, new ServerProfile(
+                            !old.enabled(), old.host(), old.username(),
+                            old.commandTemplate(), old.obfuscatedPassword(), old.customRules()));
+                        this.rebuildWidgets();
+                    })
+                .bounds(leftX + rowW - 100, y + 5, 48, 20)
+                .build());
+            this.addRenderableWidget(Button.builder(Component.translatable("earlylogin.gui.delete"),
+                    b -> {
+                        this.servers.remove(idx);
+                        this.rebuildWidgets();
+                    })
+                .bounds(leftX + rowW - 48, y + 5, 48, 20)
+                .build());
+            y += SERVER_ROW_H;
+        }
+
+        int navY = this.height - 56;
+        this.addRenderableWidget(Button.builder(Component.translatable("earlylogin.gui.add_from_list"), b -> openPickerToAdd())
+            .bounds(leftX, navY, 152, 20)
+            .build());
+        this.addRenderableWidget(Button.builder(Component.translatable("earlylogin.gui.add_manual"), b -> addServerManual("", ""))
+            .bounds(leftX + 158, navY, 82, 20)
+            .build());
+
+        this.addRenderableWidget(Button.builder(Component.literal("<"), b -> {
+                if (this.serverPage > 0) {
+                    this.serverPage--;
+                    this.rebuildWidgets();
+                }
+            })
+            .bounds(leftX + rowW - 76, navY, 24, 20)
+            .build());
+        this.addRenderableWidget(Button.builder(Component.literal(">"), b -> {
+                if (this.serverPage < maxPage) {
+                    this.serverPage++;
+                    this.rebuildWidgets();
+                }
+            })
+            .bounds(leftX + rowW - 24, navY, 24, 20)
+            .build());
+    }
+
+    /**
+     * Human-friendly Rules tab: displays plain-language cards describing what each rule catches
+     * instead of raw KW/RX regex strings. Power users can click "高级：编辑原始规则".
+     */
+    private void initRulesTab(int centerX) {
+        int rowW = Math.min(400, this.width - 32);
+        int leftX = centerX - rowW / 2;
+        int y = 66;
+
+        // Compact, human-readable toggles for positive rule groups (up to first 4 shown directly).
+        int shownPos = Math.min(4, this.rules.size());
+        for (int i = 0; i < shownPos; i++) {
+            final int idx = i;
+            MatchRule rule = this.rules.get(idx);
+            this.addRenderableWidget(Button.builder(
+                    Component.translatable(rule.enabled() ? "earlylogin.gui.status_on" : "earlylogin.gui.status_off"),
+                    b -> {
+                        MatchRule old = this.rules.get(idx);
+                        this.rules.set(idx, new MatchRule(!old.enabled(), old.type(), old.pattern(), old.label()));
+                        this.rebuildWidgets();
+                    })
+                .bounds(leftX + rowW - 56, y, 52, 20)
+                .build());
+            y += 26;
+        }
+
+        // One-click summary toggle for all exclude rules + advanced raw editors
+        int bottomNavY = this.height - 56;
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("earlylogin.gui.advanced_match_rules", this.rules.size()),
+                b -> {
+                    if (this.minecraft != null) {
+                        this.minecraft.setScreen(new RulesListScreen(
+                            this,
+                            Component.translatable("earlylogin.gui.rules_positive"),
+                            this.rules,
+                            updated -> {
+                                this.rules = new ArrayList<>(updated);
+                                this.rebuildWidgets();
+                            }
+                        ));
+                    }
+                })
+            .bounds(leftX, bottomNavY, rowW / 2 - 4, 20)
+            .build());
+
+        this.addRenderableWidget(Button.builder(
+                Component.translatable("earlylogin.gui.advanced_exclude_rules", this.excludeRules.size()),
+                b -> {
+                    if (this.minecraft != null) {
+                        this.minecraft.setScreen(new RulesListScreen(
+                            this,
+                            Component.translatable("earlylogin.gui.rules_exclude"),
+                            this.excludeRules,
+                            updated -> {
+                                this.excludeRules = new ArrayList<>(updated);
+                                this.rebuildWidgets();
+                            }
+                        ));
+                    }
+                })
+            .bounds(leftX + rowW / 2 + 4, bottomNavY, rowW / 2 - 4, 20)
+            .build());
+    }
+
     private void initGeneralTab(int centerX) {
-        int colW = 170;
+        int colW = 172;
         int gap = 12;
         int leftX = centerX - colW - gap / 2;
         int rightX = centerX + gap / 2;
-        int y = 56;
+        int y = 54;
 
         this.addRenderableWidget(CycleButton.onOffBuilder(this.enabled)
             .create(leftX, y, colW, 20, Component.translatable("earlylogin.gui.enabled"),
@@ -162,142 +297,23 @@ public final class EarlyLoginConfigScreen extends Screen {
                 (btn, v) -> this.logSafeStatus = v));
     }
 
-    private void initServersTab(int centerX) {
-        int rowW = Math.min(400, this.width - 32);
-        int leftX = centerX - rowW / 2;
-        int y = 56;
-        int maxPage = Math.max(0, (this.servers.size() - 1) / PAGE_SIZE);
-        this.serverPage = Math.min(this.serverPage, maxPage);
-        int start = this.serverPage * PAGE_SIZE;
-        int end = Math.min(this.servers.size(), start + PAGE_SIZE);
-
-        for (int i = start; i < end; i++) {
-            final int idx = i;
-            ServerProfile s = this.servers.get(idx);
-            String userSuffix = s.username().isEmpty() ? "" : " (" + s.username() + ")";
-            String label = trimTo((s.enabled() ? "[ON] " : "[OFF] ") + s.host() + userSuffix, 36);
-
-            this.addRenderableWidget(Button.builder(Component.literal(label), b -> editServer(idx))
-                .bounds(leftX, y, rowW - 104, 20)
-                .build());
-            this.addRenderableWidget(Button.builder(Component.literal(s.enabled() ? "ON" : "OFF"),
-                    b -> {
-                        ServerProfile old = this.servers.get(idx);
-                        this.servers.set(idx, new ServerProfile(
-                            !old.enabled(), old.host(), old.username(),
-                            old.commandTemplate(), old.obfuscatedPassword(), old.customRules()));
-                        this.rebuildWidgets();
-                    })
-                .bounds(leftX + rowW - 100, y, 48, 20)
-                .build());
-            this.addRenderableWidget(Button.builder(Component.translatable("earlylogin.gui.delete"),
-                    b -> {
-                        this.servers.remove(idx);
-                        this.rebuildWidgets();
-                    })
-                .bounds(leftX + rowW - 48, y, 48, 20)
-                .build());
-            y += 24;
+    private void openPickerToAdd() {
+        if (this.minecraft != null) {
+            this.minecraft.setScreen(new ServerPickerScreen(
+                this,
+                entry -> addServerManual(entry.address(), entry.name()),
+                () -> addServerManual("", "")
+            ));
         }
-
-        int navY = this.height - 56;
-        this.addRenderableWidget(Button.builder(Component.translatable("earlylogin.gui.add_server"), b -> addServer())
-            .bounds(leftX, navY, 110, 20)
-            .build());
-        this.addRenderableWidget(Button.builder(Component.literal("<"), b -> {
-                if (this.serverPage > 0) {
-                    this.serverPage--;
-                    this.rebuildWidgets();
-                }
-            })
-            .bounds(leftX + rowW - 76, navY, 24, 20)
-            .build());
-        this.addRenderableWidget(Button.builder(Component.literal(">"), b -> {
-                if (this.serverPage < maxPage) {
-                    this.serverPage++;
-                    this.rebuildWidgets();
-                }
-            })
-            .bounds(leftX + rowW - 24, navY, 24, 20)
-            .build());
     }
 
-    private void initRulesTab(int centerX) {
-        int rowW = Math.min(400, this.width - 32);
-        int leftX = centerX - rowW / 2;
-
-        this.addRenderableWidget(Button.builder(
-                Component.translatable(this.showExcludeRules ? "earlylogin.gui.rules_exclude" : "earlylogin.gui.rules_positive"),
-                b -> {
-                    this.showExcludeRules = !this.showExcludeRules;
-                    this.rulePage = 0;
-                    this.rebuildWidgets();
-                })
-            .bounds(leftX, 52, 160, 20)
-            .build());
-
-        List<MatchRule> activeList = this.showExcludeRules ? this.excludeRules : this.rules;
-        int y = 78;
-        int maxPage = Math.max(0, (activeList.size() - 1) / PAGE_SIZE);
-        this.rulePage = Math.min(this.rulePage, maxPage);
-        int start = this.rulePage * PAGE_SIZE;
-        int end = Math.min(activeList.size(), start + PAGE_SIZE);
-
-        for (int i = start; i < end; i++) {
-            final int idx = i;
-            MatchRule rule = activeList.get(idx);
-            String kind = rule.type() == MatchType.REGEX ? "RX " : "KW ";
-            String label = trimTo((rule.enabled() ? "[ON] " : "[OFF] ") + kind + rule.displayLabel(), 38);
-
-            this.addRenderableWidget(Button.builder(Component.literal(label), b -> editRule(activeList, idx))
-                .bounds(leftX, y, rowW - 104, 20)
-                .build());
-            this.addRenderableWidget(Button.builder(Component.literal(rule.enabled() ? "ON" : "OFF"),
-                    b -> {
-                        MatchRule old = activeList.get(idx);
-                        activeList.set(idx, new MatchRule(!old.enabled(), old.type(), old.pattern(), old.label()));
-                        this.rebuildWidgets();
-                    })
-                .bounds(leftX + rowW - 100, y, 48, 20)
-                .build());
-            this.addRenderableWidget(Button.builder(Component.translatable("earlylogin.gui.delete"),
-                    b -> {
-                        activeList.remove(idx);
-                        this.rebuildWidgets();
-                    })
-                .bounds(leftX + rowW - 48, y, 48, 20)
-                .build());
-            y += 24;
-        }
-
-        int navY = this.height - 56;
-        this.addRenderableWidget(Button.builder(Component.translatable("earlylogin.gui.add_rule"), b -> addRule(activeList))
-            .bounds(leftX, navY, 110, 20)
-            .build());
-        this.addRenderableWidget(Button.builder(Component.literal("<"), b -> {
-                if (this.rulePage > 0) {
-                    this.rulePage--;
-                    this.rebuildWidgets();
-                }
-            })
-            .bounds(leftX + rowW - 76, navY, 24, 20)
-            .build());
-        this.addRenderableWidget(Button.builder(Component.literal(">"), b -> {
-                if (this.rulePage < maxPage) {
-                    this.rulePage++;
-                    this.rebuildWidgets();
-                }
-            })
-            .bounds(leftX + rowW - 24, navY, 24, 20)
-            .build());
-    }
-
-    private void addServer() {
+    private void addServerManual(String prefillHost, String prefillName) {
         if (this.minecraft != null) {
             this.minecraft.setScreen(new ServerProfileEditorScreen(
-                this, this.store, buildWorkingConfig(), null,
+                this, this.store, buildWorkingConfig(), null, prefillHost, prefillName,
                 profile -> {
                     this.servers.add(profile);
+                    this.activeTab = Tab.SERVERS;
                     this.rebuildWidgets();
                 }
             ));
@@ -307,30 +323,12 @@ public final class EarlyLoginConfigScreen extends Screen {
     private void editServer(int idx) {
         if (this.minecraft != null) {
             this.minecraft.setScreen(new ServerProfileEditorScreen(
-                this, this.store, buildWorkingConfig(), this.servers.get(idx),
+                this, this.store, buildWorkingConfig(), this.servers.get(idx), "", "",
                 profile -> {
                     this.servers.set(idx, profile);
                     this.rebuildWidgets();
                 }
             ));
-        }
-    }
-
-    private void addRule(List<MatchRule> target) {
-        if (this.minecraft != null) {
-            this.minecraft.setScreen(new RuleEditorScreen(this, null, rule -> {
-                target.add(rule);
-                this.rebuildWidgets();
-            }));
-        }
-    }
-
-    private void editRule(List<MatchRule> target, int idx) {
-        if (this.minecraft != null) {
-            this.minecraft.setScreen(new RuleEditorScreen(this, target.get(idx), updated -> {
-                target.set(idx, updated);
-                this.rebuildWidgets();
-            }));
         }
     }
 
@@ -401,6 +399,46 @@ public final class EarlyLoginConfigScreen extends Screen {
         }
     }
 
+    private String humanizeRuleTitle(MatchRule rule) {
+        String p = rule.pattern().toLowerCase();
+        if (p.equals("use /login")) {
+            return Component.translatable("earlylogin.gui.rule_human.use_login").getString();
+        }
+        if (p.equals("/login <password>")) {
+            return Component.translatable("earlylogin.gui.rule_human.login_pw_en").getString();
+        }
+        if (p.equals("/login <密码>")) {
+            return Component.translatable("earlylogin.gui.rule_human.login_pw_zh").getString();
+        }
+        if (p.contains("(?:请|使用|输入|type|use|run)")) {
+            return Component.translatable("earlylogin.gui.rule_human.cmd_prompt").getString();
+        }
+        if (p.contains("please\\s+(?:login|log\\s+in|authenticate)")) {
+            return Component.translatable("earlylogin.gui.rule_human.please_login").getString();
+        }
+        return rule.displayLabel();
+    }
+
+    private String humanizeRuleExample(MatchRule rule) {
+        String p = rule.pattern().toLowerCase();
+        if (p.equals("use /login")) {
+            return "例: Use /login <password> to authenticate.";
+        }
+        if (p.equals("/login <password>")) {
+            return "例: Please type /login <password>";
+        }
+        if (p.equals("/login <密码>")) {
+            return "例: 请输入 /login <密码> 完成登录";
+        }
+        if (p.contains("(?:请|使用|输入|type|use|run)")) {
+            return "例: 请使用 /l 密码 或 type /login";
+        }
+        if (p.contains("please\\s+(?:login|log\\s+in|authenticate)")) {
+            return "例: Please authenticate / 请先登录 / 您尚未登录";
+        }
+        return trimTo(rule.pattern(), 42);
+    }
+
     private static String trimTo(String s, int max) {
         return s.length() <= max ? s : s.substring(0, max - 3) + "...";
     }
@@ -411,30 +449,75 @@ public final class EarlyLoginConfigScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
         int centerX = this.width / 2;
 
-        graphics.drawCenteredString(this.font, this.title, centerX, 10, 0xFFFFFF);
+        graphics.drawCenteredString(this.font, this.title, centerX, 9, 0xFFFFFF);
 
-        if (this.activeTab == Tab.GENERAL) {
-            int colW = 170;
+        if (this.activeTab == Tab.SERVERS) {
+            int rowW = Math.min(400, this.width - 32);
+            int leftX = centerX - rowW / 2;
+            int maxPage = Math.max(0, (this.servers.size() - 1) / SERVER_PAGE_SIZE);
+            graphics.drawCenteredString(this.font, (this.serverPage + 1) + "/" + (maxPage + 1), leftX + rowW - 38, this.height - 50, 0xCCCCCC);
+
+            if (this.servers.isEmpty()) {
+                graphics.drawCenteredString(this.font, Component.translatable("earlylogin.gui.servers_empty"), centerX, 96, 0xDDDDDD);
+                graphics.drawCenteredString(this.font, Component.translatable("earlylogin.gui.servers_empty_hint"), centerX, 112, 0xAAAAAA);
+            } else {
+                int start = this.serverPage * SERVER_PAGE_SIZE;
+                int end = Math.min(this.servers.size(), start + SERVER_PAGE_SIZE);
+                int y = 54;
+                for (int i = start; i < end; i++) {
+                    ServerProfile s = this.servers.get(i);
+                    ServerIconCache.ServerEntry resolved = ServerIconCache.findByAddress(this.minecraft, s.host());
+                    var icon = resolved != null ? resolved.icon() : ServerIconCache.UNKNOWN_ICON;
+                    String title = resolved != null ? resolved.name() : s.host();
+                    String userSuffix = s.username().isEmpty() ? "" : " · " + s.username();
+                    String subtitle = s.host() + userSuffix;
+                    boolean hasPassword = !s.obfuscatedPassword().isBlank();
+                    String badge = !s.enabled()
+                        ? Component.translatable("earlylogin.gui.badge_disabled").getString()
+                        : (hasPassword
+                            ? Component.translatable("earlylogin.gui.badge_ready").getString()
+                            : Component.translatable("earlylogin.gui.badge_no_pw").getString());
+                    int badgeColor = !s.enabled() ? 0xAAAAAA : (hasPassword ? 0x55FF55 : 0xFFAA00);
+
+                    graphics.blit(icon, leftX + 6, y + 5, 0, 0, 20, 20, 20, 20);
+                    graphics.drawString(this.font, trimTo(title, 22), leftX + 32, y + 5, 0xFFFFFF);
+                    graphics.drawString(this.font, trimTo(subtitle, 30), leftX + 32, y + 16, 0xBBBBBB);
+                    int badgeW = this.font.width(badge);
+                    graphics.drawString(this.font, badge, leftX + rowW - 108 - badgeW, y + 11, badgeColor);
+
+                    y += SERVER_ROW_H;
+                }
+            }
+        } else if (this.activeTab == Tab.RULES) {
+            int rowW = Math.min(400, this.width - 32);
+            int leftX = centerX - rowW / 2;
+
+            graphics.drawString(this.font, Component.translatable("earlylogin.gui.rules_human_header"), leftX, 52, 0x55FF55);
+            int y = 66;
+            int shownPos = Math.min(4, this.rules.size());
+            for (int i = 0; i < shownPos; i++) {
+                MatchRule rule = this.rules.get(i);
+                graphics.fill(leftX, y - 1, leftX + rowW - 60, y + 22, 0x55000000);
+                graphics.drawString(this.font, humanizeRuleTitle(rule), leftX + 6, y + 1, rule.enabled() ? 0xFFFFFF : 0x888888);
+                graphics.drawString(this.font, humanizeRuleExample(rule), leftX + 6, y + 12, 0xAAAAAA);
+                y += 26;
+            }
+            if (this.rules.size() > 4) {
+                graphics.drawString(this.font,
+                    Component.translatable("earlylogin.gui.rules_more_hint", this.rules.size() - 4),
+                    leftX + 4, y + 2, 0xCCCCCC);
+            }
+            graphics.drawString(this.font,
+                Component.translatable("earlylogin.gui.rules_exclude_summary", this.excludeRules.size()),
+                leftX + 4, this.height - 72, 0xFFCC66);
+        } else if (this.activeTab == Tab.GENERAL) {
+            int colW = 172;
             int gap = 12;
             int leftX = centerX - colW - gap / 2;
             int rightX = centerX + gap / 2;
-            graphics.drawString(this.font, Component.translatable("earlylogin.gui.cooldown_ms"), leftX, 82, 0xCCCCCC);
-            graphics.drawString(this.font, Component.translatable("earlylogin.gui.listen_window"), rightX, 82, 0xCCCCCC);
+            graphics.drawString(this.font, Component.translatable("earlylogin.gui.cooldown_ms"), leftX, 80, 0xCCCCCC);
+            graphics.drawString(this.font, Component.translatable("earlylogin.gui.listen_window"), rightX, 80, 0xCCCCCC);
             graphics.drawCenteredString(this.font, Component.translatable("earlylogin.gui.obfuscation_note"), centerX, this.height - 52, 0xBBBB88);
-        } else if (this.activeTab == Tab.SERVERS) {
-            int rowW = Math.min(400, this.width - 32);
-            int leftX = centerX - rowW / 2;
-            int maxPage = Math.max(0, (this.servers.size() - 1) / PAGE_SIZE);
-            graphics.drawCenteredString(this.font, (this.serverPage + 1) + "/" + (maxPage + 1), leftX + rowW - 38, this.height - 50, 0xCCCCCC);
-            if (this.servers.isEmpty()) {
-                graphics.drawCenteredString(this.font, Component.translatable("earlylogin.gui.servers_empty"), centerX, 90, 0xAAAAAA);
-            }
-        } else if (this.activeTab == Tab.RULES) {
-            List<MatchRule> activeList = this.showExcludeRules ? this.excludeRules : this.rules;
-            int rowW = Math.min(400, this.width - 32);
-            int leftX = centerX - rowW / 2;
-            int maxPage = Math.max(0, (activeList.size() - 1) / PAGE_SIZE);
-            graphics.drawCenteredString(this.font, (this.rulePage + 1) + "/" + (maxPage + 1), leftX + rowW - 38, this.height - 50, 0xCCCCCC);
         }
 
         if (!this.statusText.getString().isEmpty()) {
