@@ -1,7 +1,7 @@
 modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
-issueTrackerURL="https://github.com/William730-Papa/early-login/issues"
+issueTrackerURL="https://github.com/William730-Papa/Early-login/issues"
 
 [[mods]]
 modId="${mod_id}"
@@ -9,7 +9,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
 description='''${mod_description}'''
-displayURL="https://github.com/William730-Papa/early-login"
+displayURL="https://github.com/William730-Papa/Early-login"
 
 [[mixins]]
 config="${mod_id}.mixins.json"

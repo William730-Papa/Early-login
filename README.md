@@ -1,4 +1,4 @@
-# early-login
+# Early-login
 
 Minecraft 1.21.1 NeoForge 客户端自动登录模组。
 
@@ -9,7 +9,7 @@ Minecraft 1.21.1 NeoForge 客户端自动登录模组。
 
 ## 怎么安装和使用
 
-1. 去 [Releases 页面](https://github.com/William730-Papa/early-login/releases) 下载最新的 `earlylogin-*.jar`，放进客户端的 `mods/` 文件夹就能直接用。
+1. 去 [Releases 页面](https://github.com/William730-Papa/Early-login/releases) 下载最新的 `earlylogin-*.jar`，放进客户端的 `mods/` 文件夹就能直接用。
 2. 进游戏后，在主菜单或暂停菜单点 **「模组（Mods）」→ Early Login →「配置」**。
 3. 在「服务器」页点 **「+ 从服务器列表添加」**，可以直接点选你保存过的服务器、当前正在连的服务器，或者上次直连过的 IP（会显示服务器图标），填上密码、选好指令（默认 `/login $p`，也能一键切到 `/l $p`）。
 4. 点 **「保存并热更新」**，改完直接生效，不用重启游戏。
