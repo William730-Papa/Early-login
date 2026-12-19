@@ -2,7 +2,7 @@
   <img src="src/main/resources/assets/earlylogin/icon.png" width="128" height="128" alt="Early-login Logo" />
 </p>
 
-# Early-login
+<h1 align="center">Early-login</h1>
 
 Minecraft 1.21.1 NeoForge 客户端自动登录模组。
 
